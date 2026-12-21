@@ -1,4 +1,8 @@
-import type { APIRequestContext } from '@playwright/test';
+import {
+  ApiRequestBuilder,
+  expectStatus,
+  type ApiClient,
+} from './apiUtils';
 import { environment } from '../config/environment';
 
 interface LoginResponse {
@@ -30,7 +34,7 @@ export function getAuthCredentials(
 }
 
 export async function login(
-  request: APIRequestContext,
+  api: ApiClient,
   username: string,
   password: string,
 ): Promise<string> {
@@ -41,13 +45,11 @@ export async function login(
     );
   }
 
-  const response = await request.post(`${environment.authBaseURL}/auth/login`, {
-    data: { username, password },
-  });
-
-  if (!response.ok()) {
-    throw new Error(`Login failed with HTTP ${response.status()}`);
-  }
+  const response = await api.post(
+    `${environment.authBaseURL}/auth/login`,
+    new ApiRequestBuilder().withBody({ username, password }).build(),
+  );
+  await expectStatus(response, 200);
 
   const result = (await response.json()) as Partial<LoginResponse>;
   if (typeof result.accessToken !== 'string' || result.accessToken.length === 0) {

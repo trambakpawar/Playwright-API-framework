@@ -1,30 +1,19 @@
-import { expect, test } from '@playwright/test';
-import { getJson, postJson } from '../../utils/apiUtils';
-
-interface User {
-  id: number;
-  name: string;
-  username: string;
-  email: string;
-}
+import { expect, test } from '../fixtures/apiTest';
+import { createUser } from '../../utils/userFactory';
+import { UsersApi } from '../../utils/usersApi';
 
 test.describe('Users API', () => {
-  test('gets a user by ID', async ({ request }) => {
-    const user = await getJson<User>(request, '/users/1');
+  test('gets a user by ID', async ({ api }) => {
+    const user = await new UsersApi(api).getById(1);
 
     expect(user.id).toBe(1);
     expect(user.email).toBe('Sincere@april.biz');
   });
 
-  test('creates a user', async ({ request }) => {
-    const user = await postJson<User>(
-      request,
-      '/users',
-      { name: 'Test User', username: 'testuser', email: 'test@example.com' },
-      201,
-    );
+  test('creates a user', async ({ api }) => {
+    const user = await new UsersApi(api).create(createUser());
 
-    expect(user.name).toBe('Test User');
+    expect(user.name).toBe('API Test User');
     expect(user.id).toBeTruthy();
   });
 });

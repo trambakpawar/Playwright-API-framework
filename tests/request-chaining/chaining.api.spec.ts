@@ -1,14 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/apiTest';
+import { UsersApi } from '../../utils/usersApi';
 
-test('uses an ID from the users list to request a user', async ({
-  request,
-}) => {
-  const listResponse = await request.get('/users');
-  expect(listResponse.status()).toBe(200);
-  const users: Array<{ id: number }> = await listResponse.json();
+test('uses an ID from the users list to request a user', async ({ api }) => {
+  const usersApi = new UsersApi(api);
+  const users = await usersApi.list();
   expect(users.length).toBeGreaterThan(0);
 
-  const detailResponse = await request.get(`/users/${users[0].id}`);
-  expect(detailResponse.status()).toBe(200);
-  expect((await detailResponse.json()).id).toBe(users[0].id);
+  const user = await usersApi.getById(users[0].id);
+  expect(user.id).toBe(users[0].id);
 });

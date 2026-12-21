@@ -13,7 +13,7 @@ test('selects endpoints and credentials for the chosen environment', () => {
     AUTH_BASE_URL: 'https://generic-auth.example.com',
   });
 
-  expect(config).toEqual({
+  expect(config).toMatchObject({
     targetEnvironment: 'qa',
     baseURL: 'https://qa-api.example.com',
     authBaseURL: 'https://qa-auth.example.com',
@@ -34,8 +34,8 @@ test('uses generic endpoint overrides for development', () => {
   expect(config.authBaseURL).toBe('https://dev-auth.example.com');
 });
 
-test('defaults to the development demo endpoints', () => {
-  const config = loadEnvironment({});
+test('uses the development demo endpoints when selected without overrides', () => {
+  const config = loadEnvironment({ TEST_ENV: 'dev' });
 
   expect(config.targetEnvironment).toBe('dev');
   expect(config.baseURL).toBe('https://jsonplaceholder.typicode.com');

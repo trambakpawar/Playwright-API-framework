@@ -1,51 +1,46 @@
 # Playwright API Automation Framework
 
-## 1. Project Overview
+## 1. Overview
 
-This project is an API automation framework starter built with **Playwright
-Test, TypeScript, and Node.js**. It contains examples for REST requests,
-authentication and authorization, response schema validation, request
-chaining, data-driven tests, negative scenarios, and an optional PostgreSQL
-check.
+This is a modular API test framework built with Playwright Test, TypeScript, and
+Node.js. It supports DEV, QA, SIT, and UAT profiles and includes reusable API
+clients, authentication strategies, request construction, data factories,
+schema validation, request chaining, CI sharding, and HTML reporting.
 
-The four checked-in environment files currently contain placeholder endpoint,
-token, and database values. Replace them with values for your own systems
-before running tests. The checked-in values are not real service credentials or
-working endpoints.
+The DEV profile uses JSONPlaceholder and DummyJSON for runnable examples. The
+QA, SIT, and UAT endpoint values are examples and must be replaced with real
+service URLs before those profiles are run.
 
 ## 2. Objectives
 
-The framework's intended scope is to:
-
-- Automate REST API tests and verify HTTP responses.
-- Exercise authentication and authorization behavior.
-- Validate API response schemas.
-- Demonstrate request chaining and data-driven tests.
-- Cover negative and boundary scenarios.
-- Allow optional database verification.
-- Produce test reports and support CI execution.
-
-The current sample coverage is intentionally smaller than this full scope. See
-[Test Coverage](#12-test-coverage) and [Future Enhancements](#17-future-enhancements)
-for implemented and planned capabilities.
+- Verify REST API behavior and HTTP responses.
+- Exercise bearer-token authentication and authorization.
+- Validate selected responses against JSON Schemas.
+- Demonstrate request chaining, reusable fixtures, and data-driven tests.
+- Exercise a negative API scenario and an optional PostgreSQL check.
+- Run tests in parallel and across GitHub Actions shards.
+- Publish Playwright HTML reports with request logs and retry traces.
 
 ## 3. Technology Stack
 
 | Technology | Purpose |
 | --- | --- |
-| Playwright Test | API request fixtures, test runner, assertions, retries, and reporting |
-| TypeScript | Test and utility implementation |
+| Playwright Test | API request context, test runner, retries, parallelism, sharding, and HTML reports |
+| TypeScript | Test, client, and utility implementation |
 | Node.js | Runtime |
 | AJV and ajv-formats | JSON Schema validation |
-| PostgreSQL and `pg` | Optional database connectivity check |
-| dotenv | Local environment variable loading |
-| Git | Version control |
-| GitHub Actions / Jenkins | Possible CI runners; no pipeline is currently included |
+| PostgreSQL and `pg` | Optional database check |
+| dotenv | Profile and local environment configuration |
+| cross-env | Cross-platform environment-specific npm scripts |
+| GitHub Actions | CI execution and shard matrix |
 
 ## 4. Project Structure
 
 ```text
 playwright-api-framework/
+├── .github/
+│   └── workflows/
+│       └── api-tests.yml
 ├── config/
 │   └── environment.ts
 ├── env/
@@ -54,439 +49,333 @@ playwright-api-framework/
 │   ├── .env.sit
 │   └── .env.uat
 ├── test-data/
-│   ├── users.json
-│   └── testData.json
+│   ├── testData.json
+│   └── users.json
 ├── schemas/
-│   ├── user.schema.json
-│   └── login.schema.json
+│   ├── login.schema.json
+│   └── user.schema.json
 ├── utils/
 │   ├── apiUtils.ts
+│   ├── authStrategies.ts
 │   ├── authUtils.ts
-│   └── dbUtils.ts
+│   ├── dbUtils.ts
+│   ├── userFactory.ts
+│   └── usersApi.ts
 ├── tests/
-│   ├── config/
-│   │   └── environment.spec.ts
-│   ├── rest-api/
-│   │   └── user.api.spec.ts
 │   ├── authentication/
-│   │   └── auth.api.spec.ts
 │   ├── authorization/
-│   │   └── authorization.api.spec.ts
-│   ├── schema-validation/
-│   │   └── schema.api.spec.ts
-│   ├── request-chaining/
-│   │   └── chaining.api.spec.ts
+│   ├── config/
 │   ├── data-driven/
-│   │   └── dataDriven.api.spec.ts
+│   ├── database/
+│   ├── fixtures/
 │   ├── negative/
-│   │   └── negative.api.spec.ts
-│   └── database/
-│       └── database.api.spec.ts
-├── playwright.config.ts
+│   ├── request-chaining/
+│   ├── rest-api/
+│   ├── schema-validation/
+│   └── utils/
 ├── package.json
 ├── package-lock.json
-├── tsconfig.json
-├── .gitignore
-└── README.md
+├── playwright.config.ts
+└── tsconfig.json
 ```
 
-`env/.env.*` contains profile settings and is selected by `TEST_ENV`. The root
-`.env` is git-ignored but is not loaded by the current config; configure the
-profile files or inject environment variables through the shell or CI.
+The profile files contain endpoints and non-secret settings. Keep tokens,
+passwords, and database credentials in the ignored root `.env` or CI secrets;
+do not commit secrets to the profile files.
 
-## 5. Framework Features
+## 5. Framework Design and Patterns
 
-### 5.1 REST API testing
+### Modular API clients
 
-The current REST tests cover GET and POST examples, status codes, and selected
-response body fields. Shared helpers also support GET/POST requests with
-expected-status checks. PUT, PATCH, DELETE, general response-header checks, and
-full CRUD workflows are not currently implemented.
+`UsersApi` encapsulates user resource routes and operations, while `ApiClient`
+centralizes Playwright requests, response status logging, and request handling.
+Tests use a shared fixture that attaches sanitized request metadata to the
+Playwright report.
 
-### 5.2 Authentication and authorization
+### Patterns in use
 
-The source includes a login helper and bearer-token authorization examples.
-However, these auth tests currently import an `environment` export that is not
-provided by `config/environment.ts`; they are not type-checking successfully.
-Basic authentication, role-based access control, admin-versus-user permissions,
-and expired-token scenarios are also not covered.
+| Pattern | Framework use |
+| --- | --- |
+| API resource client | `UsersApi` groups user endpoints and behavior. This is the API equivalent of encapsulating UI operations; a browser Page Object Model is not applicable to this API-only project. |
+| Factory | `createUser()` produces unique, overrideable user payloads for test setup. |
+| Strategy | `AuthStrategy` selects bearer-token headers or no-auth behavior from configuration. |
+| Builder | `ApiRequestBuilder` assembles request headers, query parameters, and body. |
 
-### 5.3 JSON Schema validation
+The framework uses JSON fixtures alongside the user factory: static reference
+data remains in `test-data/`, while generated data is used for create scenarios.
 
-AJV validates representative user and login responses against schemas in
-`schemas/`. The schemas check required fields, types, and email formats.
+## 6. Current Test Coverage
 
-### 5.4 Request chaining
+| Area | Implemented examples | Not currently covered |
+| --- | --- | --- |
+| REST API | GET and POST, status and selected body assertions | PUT, PATCH, DELETE, full CRUD |
+| Authentication | Login and access-token validation | OAuth, Basic auth, expiry and invalid-token matrix |
+| Authorization | Bearer token access to the current-user endpoint | RBAC and role/permission matrix |
+| Schema | User and login JSON Schema checks | Full API contract coverage |
+| Request chaining | User list to user detail lookup | Create/update/delete workflow |
+| Data-driven | Multiple user fixtures | Broad boundary and negative data matrix |
+| Negative | Unknown user ID returns not found | Invalid payload and duplicate-record cases |
+| Database | Optional PostgreSQL `SELECT 1` connectivity check | API/database comparison and persistence assertions |
 
-The chaining example obtains a user ID from a list response, then uses that ID
-to request and verify the corresponding user. It does not currently create,
-update, and delete a record as one workflow.
+## 7. Architecture
 
-### 5.5 Data-driven and negative testing
-
-User fixtures in `test-data/users.json` drive multiple user lookup checks.
-Negative coverage currently verifies that an unknown user ID returns a not
-found response; invalid payloads, duplicate records, invalid methods, and
-authentication edge cases remain possible extensions.
-
-### 5.6 Database testing
-
-The database spec is intended to run `SELECT 1` when a database connection is
-configured. At present, `dbUtils.ts` expects `environment.databaseUrl`, while
-`config/environment.ts` exposes database host/name fields instead; database
-checks need configuration alignment before they can be used.
-
-## 6. Architecture
-
-### 6.1 High-level architecture
+### 7.1 High-level architecture
 
 ```mermaid
 flowchart TD
-    Dev[Developer or CI] --> Runner[Playwright Test runner]
-    Runner --> Config[playwright.config.ts]
-    Config --> Env[Environment configuration]
-    Runner --> Suites[Test suites]
-    Suites --> Helpers[API, auth, and database utilities]
-    Suites --> Data[Test data and JSON schemas]
-    Helpers --> Rest[REST API]
-    Helpers --> Auth[Authentication API]
-    Helpers --> DB[(Optional PostgreSQL)]
-    Runner --> Results[List and HTML reports]
+    Dev[Developer or pull request] --> GH[GitHub Actions]
+    GH --> Shards[Two Playwright shards]
+    Dev --> Runner[Local npm scripts]
+    Shards --> Runner
+    Runner --> Config[Environment profile config]
+    Config --> Tests[Test suites]
+    Tests --> Clients[API clients and request builder]
+    Tests --> Fixtures[JSON fixtures and data factory]
+    Clients --> Services[REST and authentication APIs]
+    Tests -. optional .-> DB[(PostgreSQL)]
+    Runner --> Report[HTML report and request logs]
+    Runner --> Trace[Trace on first retry]
 ```
 
-Tests use Playwright's `APIRequestContext` directly; this is an API-only starter
-and does not automate a browser UI or provision an application server. REST and
-authentication endpoints are configured separately. Database access is
-independent and only used by the optional database test.
-
-### 6.2 Low-level API request flow
+### 7.2 API request flow
 
 ```mermaid
 sequenceDiagram
     participant T as Test
-    participant P as Playwright request fixture
-    participant U as Shared utility (when used)
-    participant C as Environment config
-    participant S as Sample API
-    T->>P: Send request
-    opt Test calls a shared utility
-        T->>U: Provide request context and inputs
-        U->>C: Read auth endpoint when needed
-        U->>P: Send HTTP request
-    end
-    P->>S: HTTP request
-    S-->>P: Status and response body
-    P-->>T: APIResponse
-    T->>T: Assert status, payload, or schema
+    participant F as API fixture
+    participant C as API client
+    participant B as Request builder
+    participant S as Auth strategy
+    participant P as Playwright APIRequestContext
+    participant A as API
+    T->>F: Request API client
+    T->>C: Call resource operation
+    C->>B: Build request options
+    C->>P: Send request
+    P->>A: HTTP request
+    A-->>P: Status and response
+    P-->>C: APIResponse
+    C->>F: Record method, path, status, duration
+    F-->>T: Attach sanitized request log to report
 ```
 
-The REST suite uses Playwright's configured `baseURL` and default
-`Authorization: Bearer ...` header. The auth helper expects an
-`environment.authBaseURL` setting, but the current config does not export that
-property. Schema specs validate selected JSON responses with AJV.
+The auth strategy supplies default request headers. Tests can override headers
+for an individual request, such as when using a token returned by login.
+Request logs intentionally exclude headers, tokens, and bodies.
 
-### 6.3 Low-level database flow
+### 7.3 Optional database flow
 
 ```mermaid
 flowchart LR
-    Test[Database test] --> Gate{DATABASE_URL set?}
-    Gate -->|No| Skip[Playwright skips test]
-    Gate -->|Yes| Utility[dbUtils query()]
-    Utility --> Pool[Lazy PostgreSQL pool]
+    Test[Database test] --> Gate{Database URL resolved?}
+    Gate -->|No| Skip[Skip database test]
+    Gate -->|Yes| Pool[Lazy PostgreSQL pool]
     Pool --> DB[(PostgreSQL)]
-    DB --> Result[SELECT 1 result]
-    Test --> Close[closeDatabase()]
+    DB --> Query[SELECT 1]
+    Test --> Close[Close pool in finally]
 ```
 
-The pool is created on first query and closed by the database test in a
-`finally` block. The utility expects `DATABASE_URL`, which is not currently
-provided by the active profile config.
+The database test is skipped unless configuration resolves a connection URL.
+`DATABASE_URL` can be supplied directly, or assembled from host, port, database,
+user, and password values.
 
-## 7. Framework Design
+## 8. Environment Configuration and Secrets
 
-### 7.1 Design responsibilities
+`TEST_ENV` selects a profile. Its default is `qa`; supported values are `dev`,
+`qa`, `sit`, and `uat`. The selected `env/.env.<environment>` file is merged
+with the optional root `.env` and the process environment. For matching
+variables, process/CI values override profile values. The package scripts set
+the selector for each profile.
 
-| Component | Responsibility |
+| Setting | Purpose |
 | --- | --- |
-| `config/environment.ts` | Reads `TEST_ENV` (default `qa`), loads `env/.env.<environment>`, and exports `BASE_URL`, `API_TOKEN`, and database host fields. |
-| `test-data/` | Holds reusable JSON inputs for login and user tests. |
-| `schemas/` | Defines response contracts for user and login examples. |
-| `utils/apiUtils.ts` | Provides typed GET/POST helpers and expected-status validation. |
-| `utils/authUtils.ts` | Logs in to the configured auth service and validates that an access token is present. |
-| `utils/dbUtils.ts` | Creates a lazy PostgreSQL pool and exposes query and close functions. |
-| `tests/` | Groups scenarios by API testing concern. |
-| `playwright.config.ts` | Configures test discovery, parallel execution, one retry, reporters, and a global bearer authorization header from `API_TOKEN`. |
+| `BASE_URL` / `<ENV>_BASE_URL` | API endpoint. Profile files use `BASE_URL`; CI overrides for QA/SIT/UAT should use names such as `QA_BASE_URL`. DEV defaults to JSONPlaceholder if unset. |
+| `AUTH_BASE_URL` / `<ENV>_AUTH_BASE_URL` | Authentication endpoint. Profile files use `AUTH_BASE_URL`; DEV defaults to DummyJSON. |
+| `API_TOKEN` / `<ENV>_API_TOKEN` | Optional bearer token added to default request headers. |
+| `AUTH_USERNAME`, `AUTH_PASSWORD` | DEV uses the sample fixture if unset. Other profiles should provide prefixed values such as `QA_AUTH_USERNAME` and `QA_AUTH_PASSWORD`. |
+| `DATABASE_URL` / `<ENV>_DATABASE_URL` | Optional direct PostgreSQL connection string; use a profile-specific variable outside DEV. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Alternative PostgreSQL settings; use the matching `<ENV>_` prefix for process/CI overrides outside DEV. |
+| `CI` | Enables two retries and prevents accidental focused-only tests in CI. |
 
-### 7.2 Environment variables
+The root `.env` is git-ignored and loaded as a local override. Profile files are
+tracked examples; they currently use placeholder QA/SIT/UAT URLs. Replace those
+URLs before running the corresponding suites. Real credentials should be
+provided via the ignored `.env` locally or GitHub Actions secrets, not committed
+to profile files.
 
-`config/environment.ts` selects a profile using `TEST_ENV` and then loads
-`env/.env.<environment>`. The selector defaults to `qa` and accepts lowercase
-`dev`, `qa`, `sit`, or `uat`. The `test:dev`, `test:qa`, `test:sit`, and
-`test:uat` scripts set `TEST_ENV`. Shell/CI variables already set before the
-command take precedence over values loaded from the profile. The root `.env`
-is not loaded by the current config.
+## 9. Execution Strategy
 
-| Target environment | Configuration |
-| --- | --- |
-| Development (DEV) | `npm run test:dev` loads `env/.env.dev`. Its checked-in URL/token values are placeholders. |
-| Quality Assurance (QA) | `npm run test:qa` loads `env/.env.qa`. Its checked-in URL/token values are placeholders. |
-| System Integration Testing (SIT) | `npm run test:sit` loads `env/.env.sit`. Its checked-in URL/token values are placeholders. |
-| User Acceptance Testing (UAT) | `npm run test:uat` loads `env/.env.uat`. Its checked-in URL/token values are placeholders. |
-
-| Variable | Default / behavior |
-| --- | --- |
-| `TEST_ENV` | Selects profile; defaults to `qa`. Use lowercase `dev`, `qa`, `sit`, or `uat`. |
-| `BASE_URL` | Required API endpoint loaded from the selected profile. |
-| `API_TOKEN` | Bearer token added to every request by `playwright.config.ts`. |
-| `DB_HOST`, `DB_PORT`, `DB_NAME` | Loaded into the exported config object; database utility currently expects `DATABASE_URL` instead. |
-| `AUTH_BASE_URL`, `AUTH_USERNAME`, `AUTH_PASSWORD` | Not present in the profile files or active exported config, but referenced by the auth helper/tests. |
-
-The environment profile files contain example values only. Replace these with
-valid endpoints. Supply real tokens through CI environment variables rather
-than committing them to profile files.
-
-### Current configuration gaps
-
-- `npm run typecheck` currently fails: auth/database tests and helpers import an
-  `environment` export that `config/environment.ts` does not provide, and
-  `tests/config/environment.spec.ts` imports a missing `loadEnvironment`
-  function.
-- `utils/dbUtils.ts` requires `DATABASE_URL`, while the profile config exposes
-  `DB_HOST`, `DB_PORT`, and `DB_NAME`.
-- `utils/authUtils.ts` expects auth URL and credential settings that the active
-  config does not export.
-
-Never commit real credentials, tokens, or production data. Use your CI
-platform's secret store for sensitive values.
-
-### 7.3 Architecture Decision Records
-
-These short ADRs record the current framework choices.
-
-#### ADR-001: Use Playwright Test for API automation
-
-- **Status:** Accepted
-- **Decision:** Use Playwright Test and `APIRequestContext` for requests, test
-  lifecycle, retries, assertions, and reports.
-- **Reason:** It provides a single runner for API tests without requiring
-  browser automation.
-- **Consequence:** The test suite follows Playwright conventions; these API
-  tests do not require browser installation.
-
-#### ADR-002: Configure endpoints using environment variables
-
-- **Status:** Accepted
-- **Decision:** Select a profile with `TEST_ENV` and load its
-  `env/.env.<environment>` file.
-- **Reason:** Users and CI can target other environments without changing test
-  code.
-- **Consequence:** The checked-in profile endpoints and tokens are placeholders
-  and must be replaced with valid environment-specific values.
-
-#### ADR-003: Validate selected responses with JSON Schema
-
-- **Status:** Accepted
-- **Decision:** Store schemas as JSON and validate selected responses with AJV.
-- **Reason:** Response contracts remain readable and reusable.
-- **Consequence:** Schemas complement scenario assertions and must be maintained
-  when API contracts change.
-
-#### ADR-004: Keep database verification optional
-
-- **Status:** Accepted
-- **Decision:** Use a lazy PostgreSQL pool and skip the smoke test when a
-  database connection is not configured.
-- **Reason:** API tests can run without provisioning a database.
-- **Consequence:** The utility expects `DATABASE_URL`; profile host fields are
-  not currently connected to it.
-
-### 7.4 Trade-off analysis
-
-| Choice | Benefit | Cost / mitigation |
-| --- | --- | --- |
-| Profile-based endpoint configuration | Allows the same suite to select a DEV, QA, SIT, or UAT profile. | The checked-in host/token values are placeholders; configure working endpoints and secrets before execution. |
-| Parallel test execution | Reduces feedback time for independent checks. | Tests must not rely on order or shared mutable state. |
-| Small shared helpers | Reuses common request and authentication behavior without hiding scenarios. | Helpers are intentionally narrow; extract more only when behavior is repeated and stable. |
-| JSON fixtures and schemas | Inputs and contract expectations are easy to review. | Update them alongside intentional API contract changes. |
-| Optional database smoke test | Demonstrates database wiring without making PostgreSQL mandatory. | It does not validate application persistence or API-to-database consistency. |
-
-## 8. Prerequisites
-
-- Node.js LTS and npm.
-- Git to clone the repository.
-- PostgreSQL only if running the optional database test.
-- Visual Studio Code is optional.
-
-Browser installation is not needed for the current API-only tests.
-
-## 9. Installation
-
-Clone the repository and change into its directory:
+Install dependencies and type-check:
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd playwright-api-framework
-npm install
-```
-
-Edit the selected `env/.env.<environment>` file or inject variables through
-your shell/CI environment. The active config does not load the root `.env`.
-`npx playwright install` is not required for these API-only tests.
-
-## 10. Execution Strategy
-
-### Run tests
-
-```bash
-# All tests
-npm test
-
-# All API tests under tests/
-npm run test:api
-
-# Authentication tests
-npm run test:auth
-
-# Negative tests
-npm run test:negative
-
-# One test file
-npx playwright test tests/rest-api/user.api.spec.ts
-
-# Filter tests by title
-npx playwright test --grep "schema"
-
-# Type-check the project
+npm ci
 npm run typecheck
+```
 
-# Run all tests in a selected environment
+Run all tests in a chosen profile:
+
+```bash
 npm run test:dev
 npm run test:qa
 npm run test:sit
 npm run test:uat
 ```
 
-Environment scripts set `TEST_ENV`; `config/environment.ts` loads the matching
-file from `env/`. Existing shell/CI variables override dotenv values. With plain
-`npm test`, `TEST_ENV` defaults to `qa`. To run headed mode where applicable,
-use `npx playwright test --headed`; the current examples are API tests and do
-not open a browser UI.
+Other useful commands:
 
-The project currently has type-check errors caused by mismatched environment
-exports. Resolve the [configuration gaps](#current-configuration-gaps) before
-expecting the full test suite to run successfully.
+```bash
+npm test
+npm run test:api
+npm run test:auth
+npm run test:negative
+npx playwright test tests/rest-api/user.api.spec.ts
+npx playwright test --grep "schema"
+npm run report
+```
 
-### CI and execution behavior
+`npm test` uses the default QA profile. Configure its placeholder endpoints
+before running it. The DEV profile is configured for the public demo APIs.
 
-- Specs are discovered under `tests/` and run fully parallel by default.
-- The current Playwright configuration retries failed tests once in all
-  environments.
-- The database test is intended to skip unless `DATABASE_URL` is configured,
-  but its current configuration import is not type-correct.
-- Run the same suite against DEV, QA, SIT, or UAT by selecting `TEST_ENV` and
-  configuring that profile's values in `env/.env.<environment>` or the process
-  environment. For reliable CI, use valid endpoints and avoid shared mutable
-  service state.
+### Parallel execution and sharding
 
-## 11. Reporting
+Playwright runs independent tests in parallel. In CI, the config retries failed
+tests twice; local runs do not retry. To run a shard locally:
 
-The Playwright configuration enables the list reporter and HTML reporter.
-Open the generated HTML report with:
+```bash
+npm test -- --shard=1/2
+npm test -- --shard=2/2
+```
+
+GitHub Actions runs a two-shard matrix. When a test passes after a retry,
+Playwright reports it as flaky, making retry-assisted failures visible rather
+than silently treating them as ordinary passes.
+
+## 10. CI/CD
+
+The workflow at `.github/workflows/api-tests.yml` runs on pushes, pull requests,
+and manual dispatch. It installs dependencies, type-checks, runs two Playwright
+shards against DEV, and uploads a separate HTML report artifact for each shard.
+An optional `API_TOKEN` is read from the GitHub Actions secret of the same name.
+
+GitHub Actions is configured. Jenkins is not configured. Docker/container
+execution was intentionally not added.
+
+## 11. Reporting and Observability
+
+- **HTML and list reports:** Playwright's built-in reporters are enabled.
+- **Request logs:** API tests using the shared fixture attach method, path,
+  status, and elapsed time to the HTML report. Sensitive headers and bodies are
+  not logged.
+- **Traces:** Playwright collects a trace on the first retry.
+- **Flaky test visibility:** CI retries failed tests twice; tests passing on
+  retry are reported as flaky.
+- **Screenshots:** Not applicable to this API-only framework; there is no
+  browser page to capture.
+- **Allure:** Not configured; the selected reporting stack is Playwright HTML.
+
+Open the report with:
 
 ```bash
 npm run report
-# Equivalent:
-npx playwright show-report
 ```
 
-Playwright reports test outcomes, skipped tests, durations, and failure
-details.
+## 12. Architecture Decision Records
 
-## 12. Test Coverage
+### ADR-001: Use Playwright Test for API automation
 
-| Module | Current sample coverage | Not currently covered |
+- **Status:** Accepted
+- **Decision:** Use Playwright's API request context and runner for requests,
+  test lifecycle, parallel execution, retries, and reporting.
+- **Reason:** A browser is not required for API coverage.
+
+### ADR-002: Use resource clients and API patterns
+
+- **Status:** Accepted
+- **Decision:** Encapsulate resource routes in API clients and use small
+  factory, strategy, and builder helpers.
+- **Reason:** Reuse common behavior without introducing UI-only abstractions.
+
+### ADR-003: Select environments through profiles
+
+- **Status:** Accepted
+- **Decision:** Keep DEV, QA, SIT, and UAT settings in separate dotenv files.
+- **Reason:** The same suite can target each environment without test-code
+  changes.
+- **Consequence:** Profile URLs must be managed and secrets must stay outside
+  tracked profile files.
+
+### ADR-004: Prefer built-in HTML reporting
+
+- **Status:** Accepted
+- **Decision:** Use Playwright's list and HTML reporters, with request log
+  attachments and retry traces.
+- **Reason:** Avoid an additional reporting dependency while providing useful
+  failure diagnostics.
+
+## 13. Trade-off Analysis
+
+| Choice | Benefit | Cost / mitigation |
 | --- | --- | --- |
-| REST API | GET and POST examples; status and selected response-body assertions | PUT, PATCH, DELETE, comprehensive header checks |
-| Authentication | Login and access-token presence | Basic auth, invalid/missing/expired token matrix |
-| Authorization | Bearer token access to current-user endpoint | RBAC and role-specific resource permissions |
-| Schema | User and login response validation with AJV | Full endpoint contract coverage |
-| Request chaining | User list to user detail lookup | Create/update/delete end-to-end workflow |
-| Data-driven | Multiple user fixtures | Broad positive/negative data matrix |
-| Negative testing | Unknown user returns not found | Invalid payloads, duplicate records, invalid methods |
-| Database | PostgreSQL connection and `SELECT 1` | API-vs-database comparison and data integrity checks |
-
-## 13. CI/CD Integration
-
-The tests can be run from GitHub Actions, Jenkins, Azure DevOps, or another CI
-runner using Node.js and npm. No CI workflow is currently included. A pipeline
-should install dependencies, configure environment variables through its secret
-store, run `npm test`, and publish the Playwright HTML report as an artifact.
-Use controlled test endpoints rather than depending on public demo services for
-release gates.
+| API resource clients instead of POM | Matches an API-only project and keeps endpoint operations discoverable. | Does not provide UI page modeling if browser tests are added later. |
+| JSON fixtures plus a factory | Supports stable reference cases and unique create payloads. | Keep fixtures aligned with API contracts; avoid using real customer data. |
+| Parallel tests and two CI shards | Speeds feedback and enables distributed CI execution. | Tests must remain isolated; public demo services can still rate-limit or change. |
+| HTML reporting and lightweight logs | No Allure setup; reports include useful request metadata. | No centralized report history unless CI artifacts are retained or aggregated. |
+| Environment profiles | Clear separation across DEV/QA/SIT/UAT. | Non-DEV example URLs are placeholders and must be replaced before execution. |
 
 ## 14. Coding Standards
 
-- Keep TypeScript strict type checking enabled and avoid broad type casts.
-- Keep each spec focused on a scenario and in its relevant `tests/` category.
-- Prefer Playwright's provided `request` fixture and async/await for HTTP work.
-- Use typed request and response shapes where they clarify the contract.
-- Store reusable static inputs in `test-data/` and schemas in `schemas/`.
-- Keep shared helpers small and explicit; keep scenario-specific assertions in
-  the test.
-- Avoid order-dependent tests and shared mutable state.
-- Do not commit credentials, tokens, or production data.
+- Keep strict TypeScript checking clean with `npm run typecheck`.
+- Use `UsersApi` or another resource client for endpoint-specific operations.
+- Keep shared helpers small; leave scenario-specific assertions in tests.
+- Use the request builder for per-request options and auth strategies for
+  authorization headers.
+- Keep static test data in JSON and use factories for generated records.
+- Never log authorization headers, secrets, or sensitive payloads.
+- Keep tests isolated so parallel and sharded execution is safe.
+
+### TypeScript configuration
+
+`tsconfig.json` targets ES2022 and uses CommonJS with Node module resolution.
+Strict type checking is enabled, JSON imports are supported for test fixtures,
+and casing consistency is enforced. TypeScript checking covers `config/`,
+`utils/`, `tests/`, and `playwright.config.ts`; `npm run typecheck` runs this
+check without generating build output. Library declaration files are skipped
+to keep checks focused on project code.
 
 ## 15. Maintenance Strategy
 
-1. Review and update Playwright, TypeScript, AJV, and PostgreSQL driver
-   dependencies; update the lockfile with dependency changes.
-2. Run the affected spec after a test change. Run the full suite after changes
-   to shared configuration or helpers.
-3. Keep fixtures and schemas synchronized with intentional API contract changes.
-4. Prefer controlled test environments for CI and store credentials in CI
-   secrets.
-5. Investigate flaky tests rather than using retries to mask nondeterminism.
-6. Keep database tests isolated, close pools after use, and never run
-   data-changing tests against production.
+1. Update Playwright, TypeScript, dotenv, AJV, and PostgreSQL dependencies with
+   the lockfile.
+2. Run `npm run typecheck` and the affected test; run `npm run test:dev` after
+   changes to shared request/configuration code.
+3. Keep schemas and fixtures synchronized with intentional API contract
+   changes.
+4. Replace placeholder URLs in the profile files before enabling a non-DEV
+   profile in CI.
+5. Investigate tests that pass only after retries; do not use retries to mask
+   nondeterministic behavior.
+6. Keep database credentials in secrets and close pools after database tests.
 
-## 16. Best Practices
+## 16. Future Enhancements
 
-- Page-independent API automation architecture.
-- Centralized environment configuration.
-- Reusable utility methods and external test data.
-- Schema validation for representative responses.
-- Meaningful test names and repeatable scenarios.
-- Database connection cleanup.
-- Secure credential management and execution reporting.
+- Add PUT, PATCH, DELETE, and broader API contract coverage.
+- Add OpenAPI validation, performance checks, and deeper database assertions.
+- Add Jenkins or Docker execution if required by deployment workflows.
+- Add Allure only if centralized reporting requirements outgrow Playwright HTML.
+- Add browser screenshots only if the project gains UI tests.
 
-## 17. Future Enhancements
+## 17. Author
 
-Potential additions, not currently implemented, include:
-
-- PUT, PATCH, DELETE, and complete API CRUD workflows.
-- Broader authentication scenarios, including OAuth 2.0 and token failures.
-- Role-based authorization and permission matrices.
-- More boundary and invalid-payload scenarios.
-- API-to-database comparison and data integrity checks.
-- OpenAPI/Swagger contract validation.
-- API performance testing and coverage metrics.
-- Docker-based execution, Allure reporting, and a checked-in CI pipeline.
-
-## 18. Author
-
-**Maintainer:** Trambak Ramesh Pawar
+**Maintainer:** Add maintainer name or profile
 
 **Project:** Playwright API Automation Framework
 
 **Technology:** Playwright Test, TypeScript, and Node.js
 
-**GitHub:** <YOUR_GITHUB_PROFILE_URL>
+## 18. Conclusion
 
-## 19. Conclusion
-
-This project provides a runnable starting point for API automation with
-Playwright and TypeScript. It demonstrates REST requests, authentication,
-authorization, schema validation, request chaining, data-driven tests, negative
-testing, optional database connectivity, and HTML reporting. The coverage table
-distinguishes the implemented examples from capabilities that can be added as
-the framework grows.
+The framework now includes reusable API clients, Factory/Strategy/Builder
+patterns, four environment profiles, parallel and sharded execution, GitHub
+Actions CI, secure secret injection, retry traces, sanitized request logs, and
+Playwright HTML reports. A conventional browser POM, Docker, Jenkins, Allure,
+and screenshots are intentionally not part of this API-only setup.

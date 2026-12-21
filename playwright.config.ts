@@ -1,27 +1,23 @@
 
 import { defineConfig } from '@playwright/test';
-import { config } from './config/environment';
+import { environment } from './config/environment';
+import { createAuthStrategy } from './utils/authStrategies';
+
+const authStrategy = createAuthStrategy(environment.apiToken);
 
 export default defineConfig({
-
   testDir: './tests',
-
   fullyParallel: true,
-
-  retries: 1,
-
-  reporter: [
-    ['list'],
-    ['html', { open: 'never' }]
-  ],
-
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 2 : 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: config.baseURL,
+    baseURL: environment.baseURL,
     extraHTTPHeaders: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${config.apiToken}`
-    }
+      ...authStrategy.getHeaders(),
+    },
+    trace: 'on-first-retry',
   },
-
-  timeout: 30000
+  timeout: 30000,
 });
