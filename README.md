@@ -474,7 +474,7 @@ Potential additions, not currently implemented, include:
 
 ## 18. Author
 
-**Maintainer:** Add maintainer name or profile
+**Maintainer:** Trambak Ramesh Pawar
 
 **Project:** Playwright API Automation Framework
 
